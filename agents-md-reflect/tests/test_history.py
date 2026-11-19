@@ -64,6 +64,24 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(data["stats"]["prompts"], 1)
         self.assertEqual(data["messages"][0]["text"], "把规范写成 SKILL.md")
 
+    def test_bridge_input_included(self):
+        write_jsonl(self.session_dir / "s.jsonl", [
+            {"type": "user", "origin": {"kind": "bridge"}, "humanInput": None,
+             "message": {"role": "user", "content": "手机上发的：这和 chezmoi 有啥区别"},
+             "timestamp": "2026-11-04T10:00:00Z"},
+            {"type": "user", "origin": {"kind": "bridge"}, "humanInput": None,
+             "message": {"role": "user", "content": [{"type": "tool_result", "content": "ok"}]},
+             "timestamp": "2026-11-04T10:01:00Z"},
+            {"type": "user", "origin": None, "humanInput": None,
+             "message": {"role": "user", "content": [{"type": "tool_result", "content": "ok"}]},
+             "timestamp": "2026-11-04T10:02:00Z"},
+        ])
+        proc = self.run_script("--qoder-home", str(self.home), "--source", "qoder", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["stats"]["prompts"], 1)
+        self.assertEqual(data["messages"][0]["text"], "手机上发的：这和 chezmoi 有啥区别")
+
     def test_dedup_counts_repeats(self):
         for name in ("a", "b"):
             write_jsonl(self.session_dir / f"{name}.jsonl", [
@@ -84,7 +102,36 @@ class HistoryTest(unittest.TestCase):
         out = self.root / "digest.txt"
         proc = self.run_script("--qoder-home", str(self.home), "--source", "qoder", "--out", str(out))
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("验收看真实任务", out.read_text(encoding="utf-8"))
+        text = out.read_text(encoding="utf-8")
+        self.assertIn("验收看真实任务", text)
+        self.assertIn("#1 [", text)
+
+    def test_personal_scope_finds_cross_project_repeats(self):
+        for name, cwd, origin in (
+            ("alpha", "/home/u/alpha", {"kind": "human"}),
+            ("beta", "/home/u/beta", {"kind": "bridge"}),
+        ):
+            path = self.home / "projects" / f"-home-u-{name}"
+            path.mkdir(parents=True)
+            write_jsonl(path / "s.jsonl", [
+                {"type": "user", "origin": origin, "cwd": cwd,
+                 "humanInput": {"text": "先找现成工具再动手"} if origin["kind"] == "human" else None,
+                 "message": {"role": "user", "content": "先找现成工具再动手"},
+                 "timestamp": "2026-11-05T10:00:00Z" if name == "alpha" else "2026-11-06T10:00:00Z"},
+                {"type": "user", "origin": {"kind": "human"}, "cwd": cwd,
+                 "humanInput": {"text": "只在 alpha 出现的需求" if name == "alpha" else "继续"},
+                 "timestamp": "2026-11-05T10:00:00Z"},
+            ])
+        proc = self.run_script("--scope", "personal", "--qoder-home", str(self.home), "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["scope"], "personal")
+        self.assertEqual(data["stats"]["projects"], 2)
+        self.assertEqual(len(data["patterns"]), 1)
+        pattern = data["patterns"][0]
+        self.assertEqual(pattern["text"], "先找现成工具再动手")
+        self.assertEqual(pattern["count"], 2)
+        self.assertEqual(sorted(pattern["projects"]), ["alpha", "beta"])
 
     def test_opencode_database(self):
         db = self.root / "opencode.db"

@@ -68,12 +68,9 @@ def message_text(message):
                 yield block.get("text", "")
 
 
-def qoder_messages(project: Path, qoder_home: Path):
-    base = qoder_home / "projects" / slug(project)
-    if not base.is_dir():
-        return []
+def qoder_rows(session_dir: Path, project_label: str, label_from_cwd: bool = False):
     rows = []
-    for session_file in sorted(base.glob("*.jsonl")):
+    for session_file in sorted(session_dir.glob("*.jsonl")):
         with session_file.open(encoding="utf-8") as handle:
             for line in handle:
                 try:
@@ -82,19 +79,40 @@ def qoder_messages(project: Path, qoder_home: Path):
                     continue
                 if data.get("type") != "user" or data.get("isSidechain"):
                     continue
-                if (data.get("origin") or {}).get("kind") != "human":
+                # origin 记录输入通道：human=本地终端，bridge=手机/远程控制，无 origin=工具结果与注入
+                if (data.get("origin") or {}).get("kind") not in ("human", "bridge"):
                     continue
                 text = clean((data.get("humanInput") or {}).get("text") or "")
                 if not text:
                     text = clean("\n".join(message_text(data.get("message"))))
                 if text:
+                    cwd = (data.get("cwd") or "").rstrip("/\\")
                     rows.append({
                         "source": "qoder",
+                        "project": (Path(cwd).name or project_label) if label_from_cwd and cwd else project_label,
+                        "project_path": cwd or str(project_label),
                         "session": session_file.stem,
                         "ts": data.get("timestamp", ""),
                         "epoch": epoch_of(data.get("timestamp", "")),
                         "text": text,
                     })
+    return rows
+
+
+def qoder_messages(project: Path, qoder_home: Path):
+    base = qoder_home / "projects" / slug(project)
+    if not base.is_dir():
+        return []
+    return qoder_rows(base, str(project))
+
+
+def personal_messages(qoder_home: Path):
+    base = qoder_home / "projects"
+    if not base.is_dir():
+        return []
+    rows = []
+    for session_dir in sorted(item for item in base.iterdir() if item.is_dir()):
+        rows += qoder_rows(session_dir, session_dir.name, label_from_cwd=True)
     return rows
 
 
@@ -156,22 +174,70 @@ def dedup(messages):
     return order
 
 
+def cross_project_patterns(messages, min_chars=6):
+    groups = {}
+    for item in messages:
+        text = re.sub(r"\s+", " ", item["text"]).strip()
+        if len(text) < min_chars:
+            continue
+        name = item.get("project") or "?"
+        path = item.get("project_path") or name
+        entry = groups.setdefault(text, {
+            "text": text, "count": 0, "projects": {}, "paths": {},
+            "first": item["ts"], "last": item["ts"], "first_epoch": item["epoch"], "last_epoch": item["epoch"],
+        })
+        entry["count"] += 1
+        entry["projects"][name] = entry["projects"].get(name, 0) + 1
+        entry["paths"][path] = name
+        if item["epoch"] < entry["first_epoch"]:
+            entry["first"], entry["first_epoch"] = item["ts"], item["epoch"]
+        if item["epoch"] > entry["last_epoch"]:
+            entry["last"], entry["last_epoch"] = item["ts"], item["epoch"]
+    patterns = [entry for entry in groups.values() if len(entry["paths"]) >= 2]
+    patterns.sort(key=lambda entry: (-len(entry["paths"]), -entry["count"], entry["text"]))
+    for entry in patterns:
+        entry.pop("paths")
+        entry.pop("first_epoch")
+        entry.pop("last_epoch")
+    return patterns
+
+
 def digest(messages, project, max_chars):
     lines = [f"project: {project}", f"prompts: {len(messages)}", ""]
-    for item in messages:
+    for index, item in enumerate(messages, 1):
         flat = re.sub(r"\s+", " ", item["text"]).strip()
         if len(flat) > max_chars:
             flat = flat[:max_chars] + "…"
         tag = item["source"]
         if item["repeats"] > 1:
             tag += f" x{item['repeats']}"
-        lines.append(f"[{local_ts(item['ts'])}|{tag}] {flat}")
+        lines.append(f"#{index} [{local_ts(item['ts'])}|{tag}] {flat}")
+    return "\n".join(lines)
+
+
+def pattern_digest(patterns, stats, limit=40):
+    lines = [
+        "scope: personal",
+        f"projects: {stats['projects']} prompts: {stats['prompts']} patterns: {len(patterns)}",
+        "",
+    ]
+    for index, entry in enumerate(patterns[:limit], 1):
+        projects = ", ".join(
+            f"{name} x{count}"
+            for name, count in sorted(entry["projects"].items(), key=lambda kv: (-kv[1], kv[0]))
+        )
+        lines.append(
+            f"#{index} [x{entry['count']} | {len(entry['projects'])} 个项目] {entry['text']}"
+            f" | {projects} | {local_ts(entry['first'])} → {local_ts(entry['last'])}"
+        )
     return "\n".join(lines)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="提取 qoder / opencode 历史会话中的用户原话")
     parser.add_argument("--project", default=".", help="项目目录，默认当前目录")
+    parser.add_argument("--scope", choices=["project", "personal"], default="project",
+                        help="project=只取本项目会话；personal=扫描全部 qoder 项目，找跨项目字面重复的句子")
     parser.add_argument("--source", choices=["auto", "qoder", "opencode", "all"], default="auto")
     parser.add_argument("--days", type=int, default=0, help="只取最近 N 天，0 为全部")
     parser.add_argument("--qoder-home", default=str(Path.home() / ".qoder"))
@@ -185,9 +251,36 @@ def main(argv=None):
         print(json.dumps({"ok": False, "error": "--days 不能为负数"}, ensure_ascii=False))
         return 2
     project = Path(args.project).expanduser().resolve()
-    if not project.is_dir():
+    if args.scope == "project" and not project.is_dir():
         print(json.dumps({"ok": False, "error": f"项目目录不存在: {project}"}, ensure_ascii=False))
         return 2
+
+    if args.scope == "personal":
+        messages = personal_messages(Path(args.qoder_home).expanduser())
+        if not messages:
+            print(json.dumps({"ok": False, "error": "没有找到任何 qoder 历史会话"}, ensure_ascii=False))
+            return 1
+        if args.days:
+            cutoff = datetime.now().timestamp() - args.days * 86400
+            messages = [item for item in messages if not item["epoch"] or item["epoch"] >= cutoff]
+        messages.sort(key=lambda item: item["epoch"])
+        patterns = cross_project_patterns(messages)
+        stats = {
+            "projects": len({item.get("project_path") for item in messages}),
+            "prompts": len(messages),
+            "patterns": len(patterns),
+        }
+        if args.json:
+            body = json.dumps({"ok": True, "scope": "personal", "stats": stats, "patterns": patterns},
+                              ensure_ascii=False, indent=2)
+        else:
+            body = pattern_digest(patterns, stats)
+        if args.out:
+            Path(args.out).expanduser().write_text(body, encoding="utf-8")
+            print(json.dumps({"ok": True, "out": args.out, **stats}, ensure_ascii=False))
+        else:
+            print(body)
+        return 0
 
     use_qoder = args.source in ("auto", "qoder", "all")
     use_opencode = args.source in ("auto", "opencode", "all")
@@ -210,8 +303,9 @@ def main(argv=None):
 
     messages.sort(key=lambda item: item["epoch"])
     unique = dedup(messages)
-    for item in unique:
+    for index, item in enumerate(unique, 1):
         item.pop("epoch", None)
+        item["n"] = index
     stats = {
         "prompts": len(messages),
         "unique": len(unique),

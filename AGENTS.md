@@ -92,7 +92,7 @@ cd ~/work/skills && python3 -m unittest discover -s <name>/tests -v
 | 目录 | 职责 |
 |---|---|
 | `obsidian-memory` | 长期记忆：检索 Obsidian vault，沉淀后自动 commit/push |
-| `agents-md-reflect` | 从历史会话提炼真实 AGENTS.md，对比现状给差异与证据 |
+| `agents-md-reflect` | 从会话与项目产物还原项目真实意图，起草 AGENTS.md 定位段并给规则差异与证据 |
 | `outsource-agent` | 目录 / 任务外包给便宜模型，干净上下文、只读、结果直返 |
 | `voter` | 局域网人工复核：单题或批量投票，结果 JSON |
 | `web-e2e` | Web E2E 规范：Playwright + browserless CDP，tests/ 组织约定 |
