@@ -1,6 +1,6 @@
 ---
 name: obsidian-memory
-description: 多会话共享的长期记忆黑板（Blackboard / Stigmergy），存放在 Git 托管的 Obsidian vault（~/obsidian-second-brain），采用 Read-Open, Write-Gated 治理。只要问题可能依赖既有事实——配置、机器与网络、项目背景、已定方案、个人偏好、故障复现、「上次/之前/为什么这么定」——先假定忘了，用 rg 检索再答。用户要求「沉淀/记下来/记住/归档/复盘/总结」，或收尾确认关键决策/动机约束/新资产/纠正旧事实时，先提议再写，获确认后自动单文件 commit（署名模型）并 push。新机器先克隆到同一路径。不适用于项目内工程规范（归项目 AGENTS.md）、绑定源码版本的详细拆解、临时进度、未验证提议与密码密钥。
+description: 多会话共享的长期记忆黑板（Blackboard / Stigmergy），存放在 Git 托管的 Obsidian vault（~/obsidian-second-brain），采用 Read-Open, Write-Gated 治理。只要问题可能依赖既有事实——配置、机器与网络、项目背景、已定方案、个人偏好、故障复现、「上次/之前/为什么这么定」——先假定忘了，用 rg 检索再答。用户要求「沉淀/记下来/记住/归档/复盘/总结」，或收尾确认关键决策/动机约束/新资产/纠正旧事实时，先提议再写，获确认后自动单文件 commit（message 末尾标注 [by <模型>]）并 push。新机器先克隆到同一路径。不适用于项目内工程规范（归项目 AGENTS.md）、绑定源码版本的详细拆解、临时进度、未验证提议与密码密钥。
 ---
 
 # 长期记忆
@@ -30,7 +30,7 @@ rg -l --glob '*.md' --glob '!00 Inbox/**' --glob '!40 Archive/**' '<实体名|�
 
 提议时写清目标路径与改动要点；**用户确认即视为同时授权写入该文件并执行单文件 `commit` & `push`**（不触碰 vault 内其他未提交改动）。
 
-写入流程：`git pull --rebase --autostash` → 改对应文件 → 更新 `updated` → 单文件提交推送（commit message 必须署名当前可读的模型或客户端名，拿不准具体版本号用已知简称，禁止编造）：
+写入流程：`git pull --rebase --autostash` → 改对应文件 → 更新 `updated` → 单文件提交推送（commit message 末尾必须标注 `[by <模型/客户端>]`，拿不准具体版本号用已知简称，禁止编造；**禁止用 `git -c user.name` / `user.email` 覆盖提交作者**）：
 
 ```sh
 cd ~/obsidian-second-brain
