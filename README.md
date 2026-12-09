@@ -22,7 +22,6 @@ npx skills@latest add mmdsnb/skills --skill=obsidian-memory -a qoder
 | [obsidian-memory](obsidian-memory/) | AI 的长期记忆：先检索 Obsidian vault 再回答，沉淀后自动 commit/push |
 | [agents-md-reflect](agents-md-reflect/) | 从会话与项目产物还原项目真实意图，起草 AGENTS.md 定位段并给规则差异与证据 |
 | [voter](voter/) | 局域网人工复核：单题或批量逐条投票，图片 + Markdown、进度/跳过/总览，结果 JSON |
-| [web-e2e](web-e2e/) | Web 端到端测试规范：Playwright + browserless CDP，tests/ 目录与功能增量约定 |
 
 ## License
 

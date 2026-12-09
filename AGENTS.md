@@ -94,4 +94,3 @@ cd ~/work/skills && python3 -m unittest discover -s <name>/tests -v
 | `obsidian-memory` | 长期记忆：检索 Obsidian vault，沉淀后自动 commit/push |
 | `agents-md-reflect` | 从会话与项目产物还原项目真实意图，起草 AGENTS.md 定位段并给规则差异与证据 |
 | `voter` | 局域网人工复核：单题或批量投票，结果 JSON |
-| `web-e2e` | Web E2E 规范：Playwright + browserless CDP，tests/ 组织约定 |
