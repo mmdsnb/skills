@@ -73,7 +73,7 @@ cd ~/work/skills && python3 -m unittest discover -s <name>/tests -v
 
 同一个约定只写一处。skill 与它作用的仓库（AGENTS.md / README）冲突时，先确定谁优先，另一处改成指针。
 
-教训：obsidian-memory 的结构与格式一度同时写在 skill、vault README、静态索引三处，随后漂移。同一约定只能有一个权威位置，其余位置写指针。
+教训：obsidian-memory（现 shared-blackboard）的结构与格式一度同时写在 skill、vault README、静态索引三处，随后漂移。同一约定只能有一个权威位置，其余位置写指针。
 
 ## 语言与风格
 
@@ -91,6 +91,6 @@ cd ~/work/skills && python3 -m unittest discover -s <name>/tests -v
 
 | 目录 | 职责 |
 |---|---|
-| `obsidian-memory` | 长期记忆：检索 Obsidian vault，沉淀后自动 commit/push |
+| `shared-blackboard` | 多作用域共享黑板：路由全局 Obsidian vault 与项目局部 AGENTS.md / docs / 进度文件 |
 | `agents-md-reflect` | 从会话与项目产物还原项目真实意图，起草 AGENTS.md 定位段并给规则差异与证据 |
 | `voter` | 局域网人工复核：单题或批量投票，结果 JSON |

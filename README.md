@@ -6,20 +6,20 @@
 
 ```bash
 # 安装单个 skill
-npx skills@latest add mmdsnb/skills --skill=obsidian-memory
+npx skills@latest add mmdsnb/skills --skill=shared-blackboard
 
 # 安装所有 skills
 npx skills@latest add mmdsnb/skills --skill='*'
 
 # 安装到指定 agent
-npx skills@latest add mmdsnb/skills --skill=obsidian-memory -a qoder
+npx skills@latest add mmdsnb/skills --skill=shared-blackboard -a qoder
 ```
 
 ## Skills 列表
 
 | Skill | 说明 |
 |-------|------|
-| [obsidian-memory](obsidian-memory/) | AI 的长期记忆：先检索 Obsidian vault 再回答，沉淀后自动 commit/push |
+| [shared-blackboard](shared-blackboard/) | 多作用域共享黑板：统一路由全局 Obsidian vault 与项目局部 AGENTS.md / docs / 进度文件 |
 | [agents-md-reflect](agents-md-reflect/) | 从会话与项目产物还原项目真实意图，起草 AGENTS.md 定位段并给规则差异与证据 |
 | [voter](voter/) | 局域网人工复核：单题或批量逐条投票，图片 + Markdown、进度/跳过/总览，结果 JSON |
 
